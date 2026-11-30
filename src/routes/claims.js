@@ -1,0 +1,197 @@
+const express = require('express');
+const pool = require('../config/db');
+const { requireAuth } = require('../middleware/auth');
+const upload = require('../middleware/upload');
+
+const router = express.Router();
+
+// POST /api/reports/:id/claims (Pencari submits ownership claim)
+router.post('/reports/:id/claims', requireAuth, upload.single('proof_image'), async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const foundReportId = Number(req.params.id);
+    const { proof_description, lost_report_id } = req.body;
+
+    if (!proof_description || !proof_description.trim()) {
+      return res.status(400).json({ message: 'Bukti atau ciri kepemilikan wajib diisi.' });
+    }
+
+    await conn.beginTransaction();
+
+    const [reportRows] = await conn.query(
+      'SELECT id, user_id, type, status FROM reports WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
+      [foundReportId]
+    );
+    const foundReport = reportRows[0];
+
+    if (!foundReport) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Laporan barang tidak ditemukan.' });
+    }
+    if (foundReport.type !== 'ketemu') {
+      await conn.rollback();
+      return res.status(400).json({ message: 'Klaim hanya dapat diajukan pada laporan barang temuan.' });
+    }
+    if (foundReport.user_id === req.user.id) {
+      await conn.rollback();
+      return res.status(400).json({ message: 'Anda tidak dapat mengklaim laporan Anda sendiri.' });
+    }
+    if (!['aktif', 'dalam_klaim'].includes(foundReport.status)) {
+      await conn.rollback();
+      return res.status(400).json({ message: 'Barang ini sudah tidak tersedia untuk diklaim.' });
+    }
+
+    // Enforce unique claim per user (uq_one_claim_per_user)
+    const [dup] = await conn.query(
+      'SELECT id FROM claims WHERE found_report_id = ? AND claimant_id = ?',
+      [foundReportId, req.user.id]
+    );
+    if (dup.length > 0) {
+      await conn.rollback();
+      return res.status(409).json({ message: 'Anda sudah mengajukan klaim untuk barang ini.' });
+    }
+
+    const proofImagePath = req.file ? `/uploads/${req.file.filename}` : null;
+    const linkedLostId = lost_report_id ? Number(lost_report_id) : null;
+
+    const [claimRes] = await conn.query(
+      `INSERT INTO claims (found_report_id, claimant_id, lost_report_id, proof_description, proof_image, status)
+       VALUES (?, ?, ?, ?, ?, 'menunggu')`,
+      [foundReportId, req.user.id, linkedLostId, proof_description.trim(), proofImagePath]
+    );
+    const claimId = claimRes.insertId;
+
+    // Move found report status to 'dalam_klaim'
+    if (foundReport.status === 'aktif') {
+      await conn.query("UPDATE reports SET status = 'dalam_klaim' WHERE id = ?", [foundReportId]);
+      await conn.query(
+        `INSERT INTO report_status_logs (report_id, claim_id, changed_by, old_status, new_status, note)
+         VALUES (?, ?, ?, 'aktif', 'dalam_klaim', 'Pengajuan klaim baru menunggu verifikasi penemu')`,
+        [foundReportId, claimId, req.user.id]
+      );
+    }
+
+    await conn.commit();
+
+    res.status(201).json({
+      message: 'Klaim berhasil dikirim dan menunggu verifikasi penemu.',
+      data: {
+        id: claimId,
+        found_report_id: foundReportId,
+        status: 'menunggu',
+      },
+    });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// PATCH /api/claims/:id/review (Penemu approves or rejects a claim)
+router.patch('/claims/:id/review', requireAuth, async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const claimId = Number(req.params.id);
+    const { decision, review_note = null } = req.body; // 'disetujui' | 'ditolak'
+
+    if (!['disetujui', 'ditolak'].includes(decision)) {
+      return res.status(400).json({ message: 'Keputusan harus disetujui atau ditolak.' });
+    }
+
+    await conn.beginTransaction();
+
+    const [rows] = await conn.query(
+      `SELECT cl.*, r.user_id AS finder_id, r.status AS report_status
+       FROM claims cl
+       JOIN reports r ON r.id = cl.found_report_id
+       WHERE cl.id = ? FOR UPDATE`,
+      [claimId]
+    );
+    const claim = rows[0];
+
+    if (!claim) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Data klaim tidak ditemukan.' });
+    }
+    if (claim.finder_id !== req.user.id) {
+      await conn.rollback();
+      return res.status(403).json({ message: 'Hanya penemu barang yang dapat memverifikasi klaim.' });
+    }
+    if (claim.status !== 'menunggu') {
+      await conn.rollback();
+      return res.status(400).json({ message: 'Klaim ini sudah diproses sebelumnya.' });
+    }
+
+    await conn.query(
+      'UPDATE claims SET status = ?, review_note = ?, reviewed_at = NOW() WHERE id = ?',
+      [decision, review_note, claimId]
+    );
+
+    if (decision === 'disetujui') {
+      // Mark found report as 'selesai' and auto-reject other pending claims
+      await conn.query("UPDATE reports SET status = 'selesai' WHERE id = ?", [claim.found_report_id]);
+      await conn.query(
+        `UPDATE claims
+         SET status = 'ditolak', review_note = 'Barang telah diserahkan ke pemilik terverifikasi', reviewed_at = NOW()
+         WHERE found_report_id = ? AND id != ? AND status = 'menunggu'`,
+        [claim.found_report_id, claimId]
+      );
+
+      await conn.query(
+        `INSERT INTO report_status_logs (report_id, claim_id, changed_by, old_status, new_status, note)
+         VALUES (?, ?, ?, ?, 'selesai', ?)`,
+        [
+          claim.found_report_id,
+          claimId,
+          req.user.id,
+          claim.report_status,
+          review_note || 'Klaim disetujui dan barang diserahkan ke pemilik',
+        ]
+      );
+
+      // If linked to a 'hilang' report, mark that lost report as 'selesai' too
+      if (claim.lost_report_id) {
+        await conn.query("UPDATE reports SET status = 'selesai' WHERE id = ?", [claim.lost_report_id]);
+        await conn.query(
+          `INSERT INTO report_status_logs (report_id, claim_id, changed_by, old_status, new_status, note)
+           VALUES (?, ?, ?, 'aktif', 'selesai', 'Barang ditemukan dan klaim disetujui')`,
+          [claim.lost_report_id, claimId, req.user.id]
+        );
+      }
+    } else {
+      // Rejected: revert found report to 'aktif' if no other claims remain 'menunggu'
+      const [otherPending] = await conn.query(
+        "SELECT COUNT(*) AS cnt FROM claims WHERE found_report_id = ? AND status = 'menunggu'",
+        [claim.found_report_id]
+      );
+      if (otherPending[0].cnt === 0) {
+        await conn.query("UPDATE reports SET status = 'aktif' WHERE id = ?", [claim.found_report_id]);
+      }
+
+      await conn.query(
+        `INSERT INTO report_status_logs (report_id, claim_id, changed_by, old_status, new_status, note)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          claim.found_report_id,
+          claimId,
+          req.user.id,
+          claim.report_status,
+          otherPending[0].cnt === 0 ? 'aktif' : 'dalam_klaim',
+          review_note || 'Pengajuan klaim ditolak',
+        ]
+      );
+    }
+
+    await conn.commit();
+    res.json({ message: `Klaim berhasil ${decision}.`, status: decision });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+module.exports = router;
