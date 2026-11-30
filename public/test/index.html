@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test – Home</title>
+  <link rel="stylesheet" href="test.css">
+</head>
+<body>
+  <section>
+    <h2>GET /api/health</h2>
+    <button onclick="run('out-health', () => MyBarangGwehAPI.health())">Cek Health</button>
+    <pre id="out-health"></pre>
+  </section>
+  <section>
+    <h2>GET /api/categories &amp; /api/locations (butuh koneksi database)</h2>
+    <div class="row">
+      <button onclick="run('out-meta', () => MyBarangGwehAPI.getCategories())">Kategori</button>
+      <button onclick="run('out-meta', () => MyBarangGwehAPI.getLocations())">Lokasi</button>
+    </div>
+    <pre id="out-meta"></pre>
+  </section>
+  <script src="/js/api.js"></script>
+  <script src="test.js"></script>
+  <script>renderChrome('Home');</script>
+</body>
+</html>

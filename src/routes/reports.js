@@ -2,6 +2,7 @@ const express = require('express');
 const pool = require('../config/db');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const upload = require('../middleware/upload');
+const { saveFile } = require('../utils/fileStore');
 const { mapReportBadge } = require('../utils/statusMapper');
 
 const router = express.Router();
@@ -201,8 +202,9 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 
 // POST /api/reports (Laporkan Barang Hilang / Ditemukan)
 router.post('/', requireAuth, upload.single('image'), async (req, res, next) => {
-  const conn = await pool.getConnection();
+  let conn;
   try {
+    conn = await pool.getConnection();
     const {
       type = 'hilang',
       title,
@@ -278,10 +280,12 @@ router.post('/', requireAuth, upload.single('image'), async (req, res, next) => 
 
     const reportId = insertRes.insertId;
 
+    let imagePath = null;
     if (req.file) {
+      imagePath = await saveFile(conn, req.file);
       await conn.query(
         'INSERT INTO report_images (report_id, path, is_primary) VALUES (?, ?, 1)',
-        [reportId, `/uploads/${req.file.filename}`]
+        [reportId, imagePath]
       );
     }
 
@@ -305,21 +309,22 @@ router.post('/', requireAuth, upload.single('image'), async (req, res, next) => 
         type,
         title: title.trim(),
         status: 'aktif',
-        image: req.file ? `/uploads/${req.file.filename}` : null,
+        image: imagePath,
       },
     });
   } catch (err) {
-    await conn.rollback();
+    if (conn) await conn.rollback().catch(() => {});
     next(err);
   } finally {
-    conn.release();
+    if (conn) conn.release();
   }
 });
 
 // PATCH /api/reports/:id/status (Owner cancels or marks report completed)
 router.patch('/:id/status', requireAuth, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  let conn;
   try {
+    conn = await pool.getConnection();
     const reportId = Number(req.params.id);
     const { status, note } = req.body;
 
@@ -353,10 +358,10 @@ router.patch('/:id/status', requireAuth, async (req, res, next) => {
     await conn.commit();
     res.json({ message: 'Status laporan diperbarui.', status });
   } catch (err) {
-    await conn.rollback();
+    if (conn) await conn.rollback().catch(() => {});
     next(err);
   } finally {
-    conn.release();
+    if (conn) conn.release();
   }
 });
 

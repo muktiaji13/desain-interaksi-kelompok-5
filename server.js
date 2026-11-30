@@ -1,22 +1,27 @@
 require('dotenv').config();
 const app = require('./src/app');
-const pool = require('./src/config/db');
 
-const PORT = Number(process.env.PORT || 3000);
+// Lokal: `npm start` / `npm run dev` -> jalankan server HTTP biasa.
+// Vercel: file ini hanya meng-export `app` (tidak boleh app.listen).
+if (require.main === module) {
+  const pool = require('./src/config/db');
+  const PORT = Number(process.env.PORT || 3000);
 
-async function start() {
-  try {
-    const conn = await pool.getConnection();
-    conn.release();
-    console.log('MySQL connected: mybaranggweh');
-
-    app.listen(PORT, () => {
-      console.log(`MyBarangGweh server running at http://localhost:${PORT}`);
+  pool
+    .getConnection()
+    .then((conn) => {
+      conn.release();
+      console.log(`MySQL connected: ${process.env.DB_NAME}`);
+    })
+    .catch((err) => {
+      // Jangan matikan server; endpoint non-DB (health, halaman test) tetap bisa dipakai.
+      console.error('Failed to connect to MySQL:', err.message);
+    })
+    .finally(() => {
+      app.listen(PORT, () => {
+        console.log(`MyBarangGweh server running at http://localhost:${PORT}`);
+      });
     });
-  } catch (err) {
-    console.error('Failed to connect to MySQL:', err.message);
-    process.exit(1);
-  }
 }
 
-start();
+module.exports = app;

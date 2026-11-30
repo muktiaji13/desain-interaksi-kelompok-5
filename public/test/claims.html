@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test – Klaim</title>
+  <link rel="stylesheet" href="test.css">
+</head>
+<body>
+  <section>
+    <h2>POST /api/reports/:id/claims (multipart, wajib login)</h2>
+    <p class="hint">Hanya untuk laporan bertipe <b>ketemu</b> milik user lain.</p>
+    <div class="row">
+      <div><label>ID laporan temuan *</label><input id="cl-report-id" type="number" min="1" required></div>
+      <div><label>ID laporan hilang milikmu (opsional)</label><input id="cl-lost-id" type="number" min="1"></div>
+    </div>
+    <label>Bukti / ciri kepemilikan *</label>
+    <textarea id="cl-proof" rows="3"></textarea>
+    <label>Foto bukti (opsional)</label>
+    <input id="cl-image" type="file" accept="image/jpeg,image/png,image/webp">
+    <button id="btn-claim">Ajukan Klaim</button>
+    <pre id="out-claim"></pre>
+  </section>
+
+  <section>
+    <h2>PATCH /api/claims/:id/review (hanya penemu)</h2>
+    <p class="hint">Cari ID klaim lewat detail laporan (incoming_claims) di halaman Laporan.</p>
+    <div class="row">
+      <div><label>ID klaim</label><input id="rv-id" type="number" min="1"></div>
+      <div><label>Keputusan</label>
+        <select id="rv-decision"><option>disetujui</option><option>ditolak</option></select>
+      </div>
+    </div>
+    <label>Catatan review (opsional)</label><input id="rv-note">
+    <button onclick="run('out-review', () => MyBarangGwehAPI.reviewClaim($('rv-id').value, $('rv-decision').value, $('rv-note').value || null))">Kirim Keputusan</button>
+    <pre id="out-review"></pre>
+  </section>
+
+  <script src="/js/api.js"></script>
+  <script src="test.js"></script>
+  <script>
+    renderChrome('Klaim');
+    $('btn-claim').onclick = () => {
+      const fd = new FormData();
+      fd.append('proof_description', $('cl-proof').value);
+      if ($('cl-lost-id').value) fd.append('lost_report_id', $('cl-lost-id').value);
+      if ($('cl-image').files[0]) fd.append('proof_image', $('cl-image').files[0]);
+      run('out-claim', () => MyBarangGwehAPI.submitClaim($('cl-report-id').value, fd));
+    };
+  </script>
+</body>
+</html>

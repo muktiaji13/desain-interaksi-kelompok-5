@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test – Auth</title>
+  <link rel="stylesheet" href="test.css">
+</head>
+<body>
+  <section>
+    <h2>POST /api/auth/register</h2>
+    <form id="form-register">
+      <div class="row">
+        <div><label>Email</label><input name="email" type="email" required></div>
+        <div><label>Password (min 8)</label><input name="password" type="password" required></div>
+      </div>
+      <div class="row">
+        <div><label>Konfirmasi password</label><input name="confirm_password" type="password"></div>
+        <div><label>Role</label>
+          <select name="role"><option value="pencari">pencari</option><option value="penemu">penemu</option></select>
+        </div>
+      </div>
+      <div class="row">
+        <div><label>NIM (opsional)</label><input name="nim"></div>
+        <div><label>Nama (opsional)</label><input name="name"></div>
+      </div>
+      <div class="row">
+        <div><label>No. HP (opsional)</label><input name="phone"></div>
+        <div><label>Prodi (opsional)</label><input name="study_program"></div>
+      </div>
+      <button>Register</button>
+    </form>
+    <pre id="out-register"></pre>
+  </section>
+
+  <section>
+    <h2>POST /api/auth/login</h2>
+    <form id="form-login">
+      <div class="row">
+        <div><label>Email</label><input name="email" type="email" required></div>
+        <div><label>Password</label><input name="password" type="password" required></div>
+      </div>
+      <button>Login</button>
+    </form>
+    <pre id="out-login"></pre>
+  </section>
+
+  <section>
+    <h2>GET /api/auth/me</h2>
+    <button onclick="run('out-me', () => MyBarangGwehAPI.me())">Ambil profil saya</button>
+    <pre id="out-me"></pre>
+  </section>
+
+  <script src="/js/api.js"></script>
+  <script src="test.js"></script>
+  <script>
+    renderChrome('Auth');
+
+    function formObject(form) {
+      const obj = Object.fromEntries(new FormData(form));
+      Object.keys(obj).forEach((k) => obj[k] === '' && delete obj[k]);
+      return obj;
+    }
+
+    $('form-register').onsubmit = async (e) => {
+      e.preventDefault();
+      const data = await run('out-register', () => MyBarangGwehAPI.register(formObject(e.target)));
+      if (data && data.token) { MyBarangGwehAPI.setSession(data.token, data.user); refreshSession(); }
+    };
+
+    $('form-login').onsubmit = async (e) => {
+      e.preventDefault();
+      const { email, password } = formObject(e.target);
+      const data = await run('out-login', () => MyBarangGwehAPI.login(email, password));
+      if (data && data.token) { MyBarangGwehAPI.setSession(data.token, data.user); refreshSession(); }
+    };
+  </script>
+</body>
+</html>

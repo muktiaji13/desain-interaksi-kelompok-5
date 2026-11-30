@@ -2,13 +2,15 @@ const express = require('express');
 const pool = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 const upload = require('../middleware/upload');
+const { saveFile } = require('../utils/fileStore');
 
 const router = express.Router();
 
 // POST /api/reports/:id/claims (Pencari submits ownership claim)
 router.post('/reports/:id/claims', requireAuth, upload.single('proof_image'), async (req, res, next) => {
-  const conn = await pool.getConnection();
+  let conn;
   try {
+    conn = await pool.getConnection();
     const foundReportId = Number(req.params.id);
     const { proof_description, lost_report_id } = req.body;
 
@@ -51,7 +53,7 @@ router.post('/reports/:id/claims', requireAuth, upload.single('proof_image'), as
       return res.status(409).json({ message: 'Anda sudah mengajukan klaim untuk barang ini.' });
     }
 
-    const proofImagePath = req.file ? `/uploads/${req.file.filename}` : null;
+    const proofImagePath = req.file ? await saveFile(conn, req.file) : null;
     const linkedLostId = lost_report_id ? Number(lost_report_id) : null;
 
     const [claimRes] = await conn.query(
@@ -82,17 +84,18 @@ router.post('/reports/:id/claims', requireAuth, upload.single('proof_image'), as
       },
     });
   } catch (err) {
-    await conn.rollback();
+    if (conn) await conn.rollback().catch(() => {});
     next(err);
   } finally {
-    conn.release();
+    if (conn) conn.release();
   }
 });
 
 // PATCH /api/claims/:id/review (Penemu approves or rejects a claim)
 router.patch('/claims/:id/review', requireAuth, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  let conn;
   try {
+    conn = await pool.getConnection();
     const claimId = Number(req.params.id);
     const { decision, review_note = null } = req.body; // 'disetujui' | 'ditolak'
 
@@ -187,10 +190,10 @@ router.patch('/claims/:id/review', requireAuth, async (req, res, next) => {
     await conn.commit();
     res.json({ message: `Klaim berhasil ${decision}.`, status: decision });
   } catch (err) {
-    await conn.rollback();
+    if (conn) await conn.rollback().catch(() => {});
     next(err);
   } finally {
-    conn.release();
+    if (conn) conn.release();
   }
 });
 

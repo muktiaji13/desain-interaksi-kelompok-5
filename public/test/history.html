@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test – Riwayat</title>
+  <link rel="stylesheet" href="test.css">
+</head>
+<body>
+  <section>
+    <h2>GET /api/history (wajib login)</h2>
+    <label>Kata kunci (opsional)</label><input id="hist-q">
+    <button onclick="run('out-history', () => MyBarangGwehAPI.getHistory($('hist-q').value.trim()))">Ambil Riwayat</button>
+    <pre id="out-history"></pre>
+  </section>
+
+  <script src="/js/api.js"></script>
+  <script src="test.js"></script>
+  <script>renderChrome('Riwayat');</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test – Laporan</title>
+  <link rel="stylesheet" href="test.css">
+</head>
+<body>
+  <section>
+    <h2>GET /api/reports (filter)</h2>
+    <form id="form-list">
+      <div class="row">
+        <div><label>Tipe</label>
+          <select name="type"><option value="">semua</option><option>hilang</option><option>ketemu</option></select>
+        </div>
+        <div><label>Status</label>
+          <select name="status">
+            <option value="">aktif (default)</option><option value="all">all</option>
+            <option>dalam_klaim</option><option>selesai</option><option>dibatalkan</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div><label>Kategori</label><select name="category_id" id="sel-cat"></select></div>
+        <div><label>Lokasi</label><select name="location_id" id="sel-loc"></select></div>
+      </div>
+      <div class="row">
+        <div><label>Kata kunci (q)</label><input name="q"></div>
+        <div><label>Page</label><input name="page" type="number" min="1" value="1"></div>
+        <div><label>Limit</label><input name="limit" type="number" min="1" max="50" value="20"></div>
+      </div>
+      <button>Cari</button>
+    </form>
+    <pre id="out-list"></pre>
+  </section>
+
+  <section>
+    <h2>GET /api/reports/:id (detail)</h2>
+    <label>Report ID</label><input id="detail-id" type="number" min="1">
+    <button onclick="run('out-detail', () => MyBarangGwehAPI.getReportDetail($('detail-id').value))">Lihat Detail</button>
+    <p class="hint">Kalau sudah login, detail menyertakan klaim milik kamu / klaim masuk bila kamu pemilik laporan.</p>
+    <pre id="out-detail"></pre>
+  </section>
+
+  <section>
+    <h2>PATCH /api/reports/:id/status (hanya pemilik laporan)</h2>
+    <div class="row">
+      <div><label>Report ID</label><input id="st-id" type="number" min="1"></div>
+      <div><label>Status</label>
+        <select id="st-status"><option>aktif</option><option>selesai</option><option>dibatalkan</option></select>
+      </div>
+    </div>
+    <label>Catatan (opsional)</label><input id="st-note">
+    <button onclick="run('out-status', () => MyBarangGwehAPI.updateReportStatus($('st-id').value, $('st-status').value, $('st-note').value))">Ubah Status</button>
+    <pre id="out-status"></pre>
+  </section>
+
+  <script src="/js/api.js"></script>
+  <script src="test.js"></script>
+  <script>
+    renderChrome('Laporan');
+    fillSelect('sel-cat', MyBarangGwehAPI.getCategories, 'semua');
+    fillSelect('sel-loc', MyBarangGwehAPI.getLocations, 'semua');
+    $('form-list').onsubmit = (e) => {
+      e.preventDefault();
+      run('out-list', () => MyBarangGwehAPI.getReports(Object.fromEntries(new FormData(e.target))));
+    };
+  </script>
+</body>
+</html>

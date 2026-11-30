@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test – Buat Laporan</title>
+  <link rel="stylesheet" href="test.css">
+</head>
+<body>
+  <section>
+    <h2>POST /api/reports (multipart, wajib login)</h2>
+    <form id="form-report">
+      <div class="row">
+        <div><label>Tipe</label>
+          <select name="type"><option>hilang</option><option>ketemu</option></select>
+        </div>
+        <div><label>Nama barang *</label><input name="title" required></div>
+      </div>
+      <div class="row">
+        <div><label>Kategori</label><select name="category_id" id="sel-cat"></select></div>
+        <div><label>Lokasi</label><select name="location_id" id="sel-loc"></select></div>
+      </div>
+      <label>Detail lokasi</label><input name="location_detail" placeholder="mis. Dekat kantin lantai 1">
+      <div class="row">
+        <div><label>Tanggal kejadian *</label><input name="event_date" type="date" required></div>
+        <div><label>Jam (opsional)</label><input name="event_time" type="time"></div>
+      </div>
+      <label>Deskripsi</label><textarea name="description" rows="3"></textarea>
+      <label>Foto (JPG/PNG/WEBP, maks 5 MB)</label>
+      <input name="image" type="file" accept="image/jpeg,image/png,image/webp" id="file-image">
+      <img id="preview" class="preview" hidden>
+      <button>Kirim Laporan</button>
+    </form>
+    <pre id="out-report"></pre>
+  </section>
+
+  <script src="/js/api.js"></script>
+  <script src="test.js"></script>
+  <script>
+    renderChrome('Buat Laporan');
+    fillSelect('sel-cat', MyBarangGwehAPI.getCategories, '(otomatis: Lainnya)');
+    fillSelect('sel-loc', MyBarangGwehAPI.getLocations, '(otomatis dari detail lokasi)');
+    $('form-report').event_date.valueAsDate = new Date();
+
+    $('file-image').onchange = (e) => {
+      const f = e.target.files[0];
+      $('preview').hidden = !f;
+      if (f) $('preview').src = URL.createObjectURL(f);
+    };
+
+    $('form-report').onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      for (const [k, v] of [...fd.entries()]) {
+        if (v === '' || (v instanceof File && v.size === 0)) fd.delete(k);
+      }
+      const data = await run('out-report', () => MyBarangGwehAPI.createReport(fd));
+      if (data && data.data && data.data.image) {
+        $('out-report').insertAdjacentHTML('afterend', `<img class="preview" src="${data.data.image}">`);
+      }
+    };
+  </script>
+</body>
+</html>
