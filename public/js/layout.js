@@ -80,15 +80,39 @@ const MBG = (() => {
   // ---------- Sesi ----------
   const user = () => (API.getToken() ? API.getUser() : null);
 
-  function goLogin() {
+  // ---------- Flash (toast yang tetap muncul setelah pindah halaman) ----------
+  const FLASH_KEY = 'mbg_flash';
+
+  function flash(message, type = 'info') {
+    try {
+      sessionStorage.setItem(FLASH_KEY, JSON.stringify({ message, type }));
+    } catch {
+      /* sessionStorage tidak tersedia, abaikan */
+    }
+  }
+
+  function showFlash() {
+    try {
+      const raw = sessionStorage.getItem(FLASH_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(FLASH_KEY);
+      const { message, type } = JSON.parse(raw);
+      if (message) toast(message, type);
+    } catch {
+      /* abaikan */
+    }
+  }
+
+  function goLogin(message = 'Silakan masuk terlebih dahulu untuk melanjutkan.') {
+    flash(message, 'warning');
     const next = encodeURIComponent(location.pathname + location.search);
     location.href = `/masuk?next=${next}`;
   }
 
-  // Kembalikan true bila sudah login; jika belum, redirect ke halaman masuk
-  function requireLogin() {
+  // Kembalikan true bila sudah login; jika belum, tampilkan alert & redirect ke halaman masuk
+  function requireLogin(message) {
     if (user()) return true;
-    goLogin();
+    goLogin(message);
     return false;
   }
 
@@ -99,29 +123,39 @@ const MBG = (() => {
 
   function logout() {
     API.clearSession();
+    flash('Anda telah keluar dari akun.', 'success');
     location.href = '/';
   }
 
   // ---------- Toast ----------
-  function toast(message, type = 'info') {
+  const TOAST_STYLE = {
+    success: ['bg-success-soft border-success text-on-success', 'check_circle'],
+    error: ['bg-error-soft border-error text-on-error', 'error'],
+    warning: ['bg-warning-soft border-warning text-on-warning', 'warning'],
+    info: ['bg-surface border-primary text-on-surface', 'info'],
+  };
+
+  function toast(message, type = 'info', duration = 4500) {
     let box = document.getElementById('toast-box');
     if (!box) {
       box = document.createElement('div');
       box.id = 'toast-box';
-      box.className = 'fixed top-24 right-lg z-50 flex flex-col gap-sm max-w-sm';
+      box.setAttribute('aria-live', 'polite');
+      box.className = 'fixed top-20 md:top-24 left-lg right-lg md:left-auto md:right-xl z-50 flex flex-col gap-sm md:w-96 pointer-events-none';
       document.body.appendChild(box);
     }
-    const tone =
-      type === 'error'
-        ? 'bg-error-soft border-error text-on-error'
-        : type === 'success'
-        ? 'bg-success-soft border-success text-on-success'
-        : 'bg-surface border-border text-on-surface';
+    const [tone, icon] = TOAST_STYLE[type] || TOAST_STYLE.info;
     const el = document.createElement('div');
-    el.className = `toast-enter px-lg py-md rounded-md border shadow-sm font-body text-body-sm ${tone}`;
-    el.textContent = message;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.className = `toast-enter pointer-events-auto flex items-start gap-sm px-lg py-md rounded-md border shadow-md font-body text-body-sm cursor-pointer ${tone}`;
+    el.innerHTML = `<span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">${icon}</span>
+      <span class="flex-1">${esc(message)}</span>
+      <span class="material-symbols-outlined text-body-md shrink-0 opacity-60" aria-label="Tutup">close</span>`;
+    const remove = () => el.remove();
+    el.addEventListener('click', remove);
     box.appendChild(el);
-    setTimeout(() => el.remove(), 4000);
+    while (box.children.length > 4) box.firstChild.remove();
+    setTimeout(remove, duration);
   }
 
   // ---------- Header / Footer / Bottom nav ----------
@@ -242,17 +276,20 @@ const MBG = (() => {
     }
   }
 
-  // Tangani error API di halaman: 401 -> ke halaman masuk
+  // Tangani error API di halaman: 401 -> alert + ke halaman masuk; lainnya -> toast error
   function handleError(err) {
     if (err && err.status === 401 && !location.pathname.startsWith('/masuk')) {
-      goLogin();
+      goLogin(err.message || 'Sesi Anda telah berakhir, silakan masuk kembali.');
       return;
     }
-    toast(err.message || 'Terjadi kesalahan.', 'error');
+    toast((err && err.message) || 'Terjadi kesalahan.', 'error');
   }
+
+  // Tampilkan toast yang dikirim dari halaman sebelumnya (mis. "Silakan masuk dulu")
+  showFlash();
 
   return {
     API, BRAND, esc, fmtDate, fmtTimeWIB, parseDate, initials, badge, claimBadge,
-    imgTag, placeholderImage, user, goLogin, requireLogin, safeNext, logout, toast, mount, handleError,
+    imgTag, placeholderImage, user, flash, goLogin, requireLogin, safeNext, logout, toast, mount, handleError,
   };
 })();

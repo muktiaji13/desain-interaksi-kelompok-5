@@ -26,7 +26,14 @@ const MyBarangGwehAPI = {
     if (!(options.body instanceof FormData) && options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
-    const res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+    let res;
+    try {
+      res = await fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+    } catch {
+      const err = new Error('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+      err.status = 0;
+      throw err;
+    }
     let data;
     try {
       data = await res.json();

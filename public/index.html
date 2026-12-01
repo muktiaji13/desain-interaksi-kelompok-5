@@ -138,6 +138,7 @@
       } catch (err) {
         if (my !== reqId) return;
         stateEl.textContent = 'Gagal memuat data: ' + err.message;
+        MBG.toast(err.message, 'error');
       }
     }
 

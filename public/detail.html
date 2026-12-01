@@ -33,11 +33,12 @@
     const BTN_SECONDARY = 'inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-surface-subtle disabled:opacity-60 transition-colors duration-state-change';
 
     async function load() {
-      if (!id) { $('#content').innerHTML = notFound('ID laporan tidak valid.'); return; }
+      if (!id) { MBG.toast('ID laporan tidak valid.', 'error'); $('#content').innerHTML = notFound('ID laporan tidak valid.'); return; }
       try {
         const { data } = await API.getReportDetail(id);
         render(data);
       } catch (err) {
+        MBG.toast(err.message, 'error');
         $('#content').innerHTML = notFound(err.message);
       }
     }
@@ -232,9 +233,10 @@
       const yes = $('#btn-match-yes');
       if (yes) {
         yes.onclick = () => {
-          if (!MBG.user()) return MBG.goLogin();
+          if (!MBG.user()) return MBG.goLogin('Silakan masuk terlebih dahulu untuk mengklaim barang ini.');
           $('#claim-form').hidden = false;
           $('#match-no-fb').hidden = true;
+          MBG.toast('Isi bukti kepemilikan agar penemu dapat memverifikasi klaim Anda.', 'info');
           $('#claim-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
         $('#btn-match-no').onclick = () => {
@@ -244,18 +246,30 @@
         $('#claim-form').onsubmit = async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
+          if (!String(fd.get('proof_description') || '').trim()) {
+            return MBG.toast('Bukti atau ciri kepemilikan wajib diisi.', 'warning');
+          }
+          const file = fd.get('proof_image');
+          if (file instanceof File && file.size > 0) {
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+              return MBG.toast('Format foto bukti harus JPG, PNG, atau WEBP.', 'error');
+            }
+            if (file.size > 5 * 1024 * 1024) return MBG.toast('Ukuran foto bukti maksimal 5 MB.', 'error');
+          }
           for (const [k, v] of [...fd.entries()]) {
             if (v === '' || (v instanceof File && v.size === 0)) fd.delete(k);
           }
           const btn = e.target.querySelector('button[type=submit]');
           btn.disabled = true;
+          btn.textContent = 'Mengirim...';
           try {
             await API.submitClaim(d.id, fd);
-            MBG.toast('Klaim terkirim, menunggu verifikasi penemu.', 'success');
+            MBG.toast('Klaim berhasil dikirim, menunggu verifikasi penemu.', 'success');
             load();
           } catch (err) {
             MBG.handleError(err);
             btn.disabled = false;
+            btn.textContent = 'Kirim Klaim';
           }
         };
       }

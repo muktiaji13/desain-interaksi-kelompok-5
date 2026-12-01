@@ -65,7 +65,10 @@
   <script src="/js/layout.js"></script>
   <script>
     const { API } = MBG;
-    if (MBG.user()) location.replace(MBG.safeNext('/'));
+    if (MBG.user()) {
+      MBG.flash('Anda sudah masuk ke akun Anda.', 'info');
+      location.replace(MBG.safeNext('/'));
+    }
 
     const ACTIVE = 'py-sm rounded-sm bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change';
     const IDLE = 'py-sm rounded-sm text-muted hover:text-on-surface font-label text-label-lg transition-colors duration-state-change';
@@ -85,22 +88,37 @@
     $('tab-register').onclick = () => show('register');
     show(location.hash === '#daftar' ? 'register' : 'login');
 
-    async function submit(form, call) {
+    function fail(msg) {
+      $('auth-error').textContent = msg;
+      $('auth-error').hidden = false;
+      MBG.toast(msg, 'error');
+    }
+
+    async function submit(form, call, successMsg) {
       const btn = form.querySelector('button[type=submit]');
       btn.disabled = true;
       $('auth-error').hidden = true;
       try {
         const data = await call(Object.fromEntries(new FormData(form)));
         API.setSession(data.token, data.user);
+        MBG.flash(successMsg(data.user), 'success');
         location.href = MBG.safeNext('/');
       } catch (err) {
-        $('auth-error').textContent = err.message;
-        $('auth-error').hidden = false;
+        fail(err.message);
         btn.disabled = false;
       }
     }
-    $('panel-login').onsubmit = (e) => { e.preventDefault(); submit(e.target, (v) => API.login(v.email, v.password)); };
-    $('panel-register').onsubmit = (e) => { e.preventDefault(); submit(e.target, (v) => API.register(v)); };
+    $('panel-login').onsubmit = (e) => {
+      e.preventDefault();
+      submit(e.target, (v) => API.login(v.email, v.password), (u) => `Selamat datang kembali, ${u.name}!`);
+    };
+    $('panel-register').onsubmit = (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(e.target));
+      if (v.password.length < 8) return fail('Kata sandi minimal 8 karakter.');
+      if (v.password !== v.confirm_password) return fail('Konfirmasi kata sandi tidak cocok.');
+      submit(e.target, (x) => API.register(x), (u) => `Akun berhasil dibuat. Selamat datang, ${u.name}!`);
+    };
   </script>
 </body>
 </html>

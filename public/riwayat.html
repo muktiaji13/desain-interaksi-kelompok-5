@@ -36,7 +36,7 @@
   <script src="/js/layout.js"></script>
   <script>
     const { API, esc, fmtDate, badge, imgTag } = MBG;
-    if (MBG.requireLogin()) init();
+    if (MBG.requireLogin('Silakan masuk terlebih dahulu untuk melihat riwayat laporan Anda.')) init();
 
     function init() {
       MBG.mount({
@@ -77,6 +77,7 @@
             : q
             ? `Tidak ada riwayat untuk "${esc(q)}".`
             : 'Belum ada laporan atau klaim. <a href="/lapor" class="text-primary-text font-label hover:underline">Buat laporan pertama</a>.';
+          if (q && !data.length) MBG.toast(`Tidak ada riwayat yang cocok dengan "${q}".`, 'info');
         } catch (err) {
           state.textContent = '';
           MBG.handleError(err);

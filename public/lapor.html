@@ -91,7 +91,12 @@
   <script>
     const { API, esc } = MBG;
     const $ = (id) => document.getElementById(id);
-    if (MBG.requireLogin()) init();
+    const reportType = new URLSearchParams(location.search).get('type') === 'ketemu' ? 'ketemu' : 'hilang';
+    if (MBG.requireLogin(
+      reportType === 'ketemu'
+        ? 'Silakan masuk terlebih dahulu untuk melaporkan barang yang kamu temukan.'
+        : 'Silakan masuk terlebih dahulu untuk melaporkan barang hilang.'
+    )) init();
 
     function init() {
       MBG.mount({ active: 'lapor', back: { href: '/', label: 'Kembali' } });
@@ -151,23 +156,35 @@
         $('drop-empty').hidden = true;
         $('remove-photo').hidden = false;
       };
-      $('remove-photo').onclick = clearPhoto;
+      $('remove-photo').onclick = () => { clearPhoto(); MBG.toast('Foto dihapus.', 'info'); };
 
       $('report-form').onsubmit = async (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
+        if (!String(fd.get('title') || '').trim()) return MBG.toast('Nama barang wajib diisi.', 'warning');
+        if (!String(fd.get('location_text') || '').trim()) return MBG.toast('Lokasi wajib diisi.', 'warning');
+        if (!fd.get('event_date')) return MBG.toast('Tanggal kejadian wajib diisi.', 'warning');
+        if (fd.get('event_date') > $('event-date').max) return MBG.toast('Tanggal tidak boleh di masa depan.', 'warning');
+        if (!fd.get('category_id')) MBG.toast('Kategori tidak dipilih, laporan dimasukkan ke "Lainnya".', 'info');
         for (const [k, v] of [...fd.entries()]) {
           if (v === '' || (v instanceof File && v.size === 0)) fd.delete(k);
         }
         fd.set('type', type);
         $('submit-btn').disabled = true;
+        $('submit-btn').textContent = 'Mengirim...';
         try {
           const res = await API.createReport(fd);
-          MBG.toast('Laporan berhasil dikirim.', 'success');
-          setTimeout(() => (location.href = `/detail?id=${res.data.id}`), 600);
+          MBG.flash(
+            type === 'hilang'
+              ? 'Laporan barang hilang berhasil dikirim. Kami akan membantu mencarinya!'
+              : 'Laporan barang ditemukan berhasil dikirim. Terima kasih sudah membantu!',
+            'success'
+          );
+          location.href = `/detail?id=${res.data.id}`;
         } catch (err) {
           MBG.handleError(err);
           $('submit-btn').disabled = false;
+          $('submit-btn').textContent = 'Kirim Laporan';
         }
       };
     }
