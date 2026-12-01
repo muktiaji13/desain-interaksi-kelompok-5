@@ -1,15 +1,16 @@
 // Helper bersama untuk halaman testing endpoint (butuh /js/api.js dimuat lebih dulu)
 const PAGES = [
-  ['index.html', 'Home'],
-  ['auth.html', 'Auth'],
-  ['reports.html', 'Laporan'],
-  ['report-form.html', 'Buat Laporan'],
-  ['claims.html', 'Klaim'],
-  ['history.html', 'Riwayat'],
+  ['/', 'Aplikasi'],
+  ['/test/index', 'Home'],
+  ['/test/auth', 'Auth'],
+  ['/test/reports', 'Laporan'],
+  ['/test/report-form', 'Buat Laporan'],
+  ['/test/claims', 'Klaim'],
+  ['/test/history', 'Riwayat'],
 ];
 
 function renderChrome(title) {
-  const current = location.pathname.split('/').pop() || 'index.html';
+  const current = location.pathname.replace(/\.html$/, '').replace(/\/$/, '/index');
   document.body.insertAdjacentHTML(
     'afterbegin',
     `<h1>MyBarangGweh – ${title}</h1>

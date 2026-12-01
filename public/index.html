@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beranda — MyBarangGweh</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body class="bg-surface-subtle text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <div id="site-header"></div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-lg md:px-xl py-xl md:py-2xl flex flex-col gap-2xl">
+      <!-- Hero / Action Strip -->
+      <section class="bg-surface border border-border rounded-lg p-xl flex flex-wrap items-center justify-between gap-xl shadow-sm">
+        <div class="flex flex-col gap-xs max-w-xl">
+          <h1 class="font-headline text-headline-lg text-on-surface text-balance">Temukan &amp; Laporkan Barang di Sekitar Kampus</h1>
+          <p class="font-body text-body-md text-muted text-pretty">Telusuri laporan terbaru dari komunitas atau buat laporan baru agar barang cepat kembali ke pemiliknya.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-md">
+          <a href="/lapor?type=hilang" class="inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">report_problem</span>
+            <span>Laporkan Barang Hilang</span>
+          </a>
+          <a href="/lapor?type=ketemu" class="inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-soft-blue transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_box</span>
+            <span>Laporkan Barang Ditemukan</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Tabs & Filter -->
+      <section id="cari" class="flex flex-col gap-lg scroll-mt-24">
+        <div class="flex flex-wrap items-center justify-between gap-lg">
+          <div role="tablist" aria-label="Jenis Laporan" class="inline-flex p-xs rounded-lg bg-surface border border-border gap-xs">
+            <button role="tab" id="tab-ketemu" data-type="ketemu" class="px-lg py-sm rounded-md font-label text-label-lg transition-colors duration-state-change">Barang Ditemukan</button>
+            <button role="tab" id="tab-hilang" data-type="hilang" class="px-lg py-sm rounded-md font-label text-label-lg transition-colors duration-state-change">Barang Hilang</button>
+          </div>
+          <div id="chips" class="flex flex-wrap items-center gap-sm"></div>
+        </div>
+
+        <p id="result-info" class="font-body text-body-sm text-muted" hidden></p>
+        <div id="grid" role="tabpanel" class="columns-2 md:columns-3 lg:columns-4 gap-lg"></div>
+        <div id="state" class="text-center font-body text-body-md text-muted py-2xl"></div>
+        <div class="text-center">
+          <button id="btn-more" hidden class="px-xl py-md rounded-md bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-soft-blue transition-colors duration-state-change">Muat Lebih Banyak</button>
+        </div>
+      </section>
+    </main>
+
+    <div id="site-footer"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const { API, esc, fmtDate, badge, imgTag } = MBG;
+    const LIMIT = 12;
+    const params = new URLSearchParams(location.search);
+    const state = {
+      type: params.get('type') === 'hilang' ? 'hilang' : 'ketemu',
+      category_id: '',
+      q: params.get('q') || '',
+      page: 1,
+    };
+    let reqId = 0;
+
+    MBG.mount({
+      active: 'beranda',
+      search: true,
+      searchValue: state.q,
+      onSearch: (q) => { state.q = q; load(true); document.getElementById('cari').scrollIntoView({ behavior: 'smooth' }); },
+    });
+
+    const ACTIVE_TAB = 'px-lg py-sm rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change';
+    const IDLE_TAB = 'px-lg py-sm rounded-md text-muted hover:text-on-surface font-label text-label-lg transition-colors duration-state-change';
+    const ACTIVE_CHIP = 'px-md py-xs rounded-full bg-soft-blue text-on-soft-blue font-label text-label-md';
+    const IDLE_CHIP = 'px-md py-xs rounded-full bg-surface border border-border text-muted hover:text-on-surface font-label text-label-md transition-colors duration-state-change';
+
+    function renderTabs() {
+      for (const t of ['ketemu', 'hilang']) {
+        const el = document.getElementById('tab-' + t);
+        el.className = state.type === t ? ACTIVE_TAB : IDLE_TAB;
+        el.setAttribute('aria-selected', state.type === t);
+      }
+    }
+
+    let categories = [];
+    function renderChips() {
+      const chips = [{ id: '', name: 'Semua Kategori' }, ...categories];
+      document.getElementById('chips').innerHTML = chips
+        .map((c) => `<button type="button" data-cat="${c.id}" class="${String(c.id) === String(state.category_id) ? ACTIVE_CHIP : IDLE_CHIP}">${esc(c.name)}</button>`)
+        .join('');
+    }
+
+    const RATIOS = ['aspect-[3/4]', 'aspect-square', 'aspect-[4/3]'];
+    function cardHtml(r) {
+      const found = r.type === 'ketemu';
+      const ratio = RATIOS[r.id % RATIOS.length];
+      return `<a href="/detail?id=${r.id}" class="break-inside-avoid mb-lg group block bg-surface border border-border rounded-lg overflow-hidden shadow-sm hover:border-secondary transition-colors duration-state-change">
+        <div class="relative w-full ${ratio} bg-surface-subtle overflow-hidden">${imgTag(r.primary_image, r.title)}</div>
+        <div class="p-lg flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            ${badge(found ? 'success' : 'error', found ? 'Ditemukan' : 'Hilang')}
+            <span class="font-body text-body-sm text-muted tabular-nums">${fmtDate(r.event_date, false)}</span>
+          </div>
+          <h2 class="font-headline text-title-md text-on-surface group-hover:text-primary transition-colors duration-state-change line-clamp-2">${esc(r.title)}</h2>
+          <p class="font-body text-body-sm text-muted">${esc(r.category_name)} • ${esc(r.location_detail || r.location_name)}</p>
+        </div></a>`;
+    }
+
+    async function load(reset) {
+      const my = ++reqId;
+      const grid = document.getElementById('grid');
+      const stateEl = document.getElementById('state');
+      const more = document.getElementById('btn-more');
+      if (reset) { state.page = 1; grid.innerHTML = ''; }
+      more.hidden = true;
+      stateEl.textContent = 'Memuat...';
+      try {
+        const res = await API.getReports({
+          type: state.type, category_id: state.category_id, q: state.q, page: state.page, limit: LIMIT,
+        });
+        if (my !== reqId) return;
+        grid.insertAdjacentHTML('beforeend', res.data.map(cardHtml).join(''));
+        const total = grid.children.length;
+        stateEl.textContent = total === 0
+          ? (state.q ? `Tidak ada hasil untuk "${state.q}".` : 'Belum ada laporan pada kategori ini.')
+          : '';
+        more.hidden = res.data.length < LIMIT;
+        const info = document.getElementById('result-info');
+        info.hidden = !state.q;
+        info.textContent = state.q ? `Hasil pencarian: "${state.q}"` : '';
+      } catch (err) {
+        if (my !== reqId) return;
+        stateEl.textContent = 'Gagal memuat data: ' + err.message;
+      }
+    }
+
+    document.getElementById('tab-ketemu').onclick = () => { state.type = 'ketemu'; renderTabs(); load(true); };
+    document.getElementById('tab-hilang').onclick = () => { state.type = 'hilang'; renderTabs(); load(true); };
+    document.getElementById('chips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      state.category_id = b.dataset.cat;
+      renderChips();
+      load(true);
+    });
+    document.getElementById('btn-more').onclick = () => { state.page++; load(false); };
+
+    renderTabs();
+    renderChips();
+    load(true);
+    API.getCategories().then((r) => { categories = r.data; renderChips(); }).catch(() => {});
+  </script>
+</body>
+</html>

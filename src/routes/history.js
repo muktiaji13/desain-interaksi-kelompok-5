@@ -15,7 +15,7 @@ router.get('/', requireAuth, async (req, res, next) => {
     const [myReports] = await pool.query(
       `SELECT
         r.id,
-        CONCAT('#TM-', r.id) AS report_code,
+        CONCAT('#MBG-', r.id) AS report_code,
         r.type,
         r.title,
         r.location_detail,
@@ -41,7 +41,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       `SELECT
         cl.id AS claim_id,
         cl.found_report_id AS report_id,
-        CONCAT('#TM-', cl.found_report_id) AS report_code,
+        CONCAT('#MBG-', cl.found_report_id) AS report_code,
         cl.status AS claim_status,
         cl.review_note,
         cl.created_at,

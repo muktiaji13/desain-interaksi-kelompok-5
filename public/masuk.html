@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk — MyBarangGweh</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body class="bg-surface-subtle text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col items-center justify-center p-xl">
+    <div class="w-full max-w-md flex flex-col gap-xl">
+      <div class="flex flex-col items-center text-center gap-sm">
+        <a href="/" class="w-12 h-12 rounded-md bg-primary text-on-primary flex items-center justify-center shadow-sm" aria-label="Ke beranda">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">find_in_page</span>
+        </a>
+        <h1 class="font-headline text-headline-lg text-on-surface">MyBarangGweh</h1>
+        <p class="font-body text-body-md text-muted">Masuk atau buat akun untuk melaporkan dan mengklaim barang.</p>
+      </div>
+
+      <main class="bg-surface border border-border rounded-lg p-xl shadow-sm flex flex-col gap-xl">
+        <div role="tablist" aria-label="Autentikasi" class="grid grid-cols-2 p-xs rounded-md bg-surface-subtle border border-border gap-xs">
+          <button role="tab" id="tab-login" class="py-sm rounded-sm font-label text-label-lg transition-colors duration-state-change">Masuk</button>
+          <button role="tab" id="tab-register" class="py-sm rounded-sm font-label text-label-lg transition-colors duration-state-change">Daftar</button>
+        </div>
+
+        <p id="auth-error" hidden class="px-md py-sm rounded-md bg-error-soft text-on-error font-body text-body-sm"></p>
+
+        <form id="panel-login" class="flex flex-col gap-lg">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Email</span>
+            <input name="email" type="email" required autocomplete="email" placeholder="nama@mahasiswa.ac.id" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Kata Sandi</span>
+            <input name="password" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+          </label>
+          <button type="submit" class="w-full py-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary disabled:opacity-60 transition-colors duration-state-change">Masuk ke Akun</button>
+        </form>
+
+        <form id="panel-register" hidden class="flex flex-col gap-lg">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Email</span>
+            <input name="email" type="email" required autocomplete="email" placeholder="nama@mahasiswa.ac.id" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Kata Sandi</span>
+            <input name="password" type="password" required minlength="8" autocomplete="new-password" placeholder="Minimal 8 karakter" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Konfirmasi Kata Sandi</span>
+            <input name="confirm_password" type="password" required autocomplete="new-password" placeholder="Ulangi kata sandi" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+          </label>
+          <button type="submit" class="w-full py-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary disabled:opacity-60 transition-colors duration-state-change">Daftar Akun Baru</button>
+        </form>
+      </main>
+      <a href="/" class="text-center font-label text-label-md text-primary-text hover:underline">← Lihat barang tanpa masuk</a>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const { API } = MBG;
+    if (MBG.user()) location.replace(MBG.safeNext('/'));
+
+    const ACTIVE = 'py-sm rounded-sm bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change';
+    const IDLE = 'py-sm rounded-sm text-muted hover:text-on-surface font-label text-label-lg transition-colors duration-state-change';
+    const $ = (id) => document.getElementById(id);
+
+    function show(mode) {
+      const login = mode === 'login';
+      $('tab-login').className = login ? ACTIVE : IDLE;
+      $('tab-register').className = login ? IDLE : ACTIVE;
+      $('tab-login').setAttribute('aria-selected', login);
+      $('tab-register').setAttribute('aria-selected', !login);
+      $('panel-login').hidden = !login;
+      $('panel-register').hidden = login;
+      $('auth-error').hidden = true;
+    }
+    $('tab-login').onclick = () => show('login');
+    $('tab-register').onclick = () => show('register');
+    show(location.hash === '#daftar' ? 'register' : 'login');
+
+    async function submit(form, call) {
+      const btn = form.querySelector('button[type=submit]');
+      btn.disabled = true;
+      $('auth-error').hidden = true;
+      try {
+        const data = await call(Object.fromEntries(new FormData(form)));
+        API.setSession(data.token, data.user);
+        location.href = MBG.safeNext('/');
+      } catch (err) {
+        $('auth-error').textContent = err.message;
+        $('auth-error').hidden = false;
+        btn.disabled = false;
+      }
+    }
+    $('panel-login').onsubmit = (e) => { e.preventDefault(); submit(e.target, (v) => API.login(v.email, v.password)); };
+    $('panel-register').onsubmit = (e) => { e.preventDefault(); submit(e.target, (v) => API.register(v)); };
+  </script>
+</body>
+</html>

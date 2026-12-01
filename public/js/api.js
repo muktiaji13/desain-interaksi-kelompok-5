@@ -2,22 +2,22 @@ const API_BASE = '/api';
 
 const MyBarangGwehAPI = {
   getToken() {
-    return localStorage.getItem('tb_token');
+    return localStorage.getItem('mbg_token');
   },
   getUser() {
     try {
-      return JSON.parse(localStorage.getItem('tb_user'));
+      return JSON.parse(localStorage.getItem('mbg_user'));
     } catch {
       return null;
     }
   },
   setSession(token, user) {
-    localStorage.setItem('tb_token', token);
-    localStorage.setItem('tb_user', JSON.stringify(user));
+    localStorage.setItem('mbg_token', token);
+    localStorage.setItem('mbg_user', JSON.stringify(user));
   },
   clearSession() {
-    localStorage.removeItem('tb_token');
-    localStorage.removeItem('tb_user');
+    localStorage.removeItem('mbg_token');
+    localStorage.removeItem('mbg_user');
   },
   async request(endpoint, options = {}) {
     const headers = { ...(options.headers || {}) };
@@ -34,6 +34,8 @@ const MyBarangGwehAPI = {
       data = { message: `Respons bukan JSON (HTTP ${res.status})` };
     }
     if (!res.ok) {
+      // Token kedaluwarsa / tidak valid -> bersihkan sesi
+      if (res.status === 401 && token) this.clearSession();
       const err = new Error(data.message || 'Permintaan gagal');
       err.status = res.status;
       err.data = data;

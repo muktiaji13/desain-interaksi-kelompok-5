@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buat Laporan — MyBarangGweh</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body class="bg-surface-subtle text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <div id="site-header"></div>
+
+    <main class="flex-1 max-w-3xl w-full mx-auto px-lg md:px-xl py-xl md:py-2xl flex flex-col gap-xl">
+      <div class="flex flex-col gap-xs">
+        <h1 id="page-title" class="font-headline text-headline-lg text-on-surface">Laporkan Barang Hilang</h1>
+        <p id="page-desc" class="font-body text-body-md text-muted"></p>
+      </div>
+
+      <form id="report-form" class="bg-surface border border-border rounded-lg p-xl shadow-sm flex flex-col gap-xl">
+        <div role="tablist" aria-label="Jenis Laporan" class="grid grid-cols-2 p-xs rounded-md bg-surface-subtle border border-border gap-xs">
+          <button type="button" role="tab" id="type-hilang" data-type="hilang" class="py-sm rounded-sm font-label text-label-lg transition-colors duration-state-change">Barang Hilang</button>
+          <button type="button" role="tab" id="type-ketemu" data-type="ketemu" class="py-sm rounded-sm font-label text-label-lg transition-colors duration-state-change">Barang Ditemukan</button>
+        </div>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-on-surface">Nama Barang</span>
+          <input name="title" type="text" required maxlength="180" placeholder="Contoh: Dompet Kulit Coklat atau Kunci Motor Honda" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+        </label>
+
+        <div class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-on-surface">Foto Barang (Opsional namun sangat membantu)</span>
+          <label id="drop" class="flex flex-col items-center justify-center gap-sm p-2xl rounded-lg border-2 border-dashed border-border bg-surface-subtle hover:border-primary cursor-pointer transition-colors duration-state-change text-center overflow-hidden">
+            <div id="drop-empty" class="flex flex-col items-center gap-sm">
+              <span class="w-12 h-12 rounded-full bg-soft-blue text-on-soft-blue flex items-center justify-center">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">cloud_upload</span>
+              </span>
+              <span class="font-label text-label-lg text-on-surface">Klik untuk unggah foto barang</span>
+              <span class="font-body text-body-sm text-muted">Format JPG, PNG, atau WEBP, maksimal 5 MB</span>
+            </div>
+            <img id="preview" alt="Pratinjau foto" hidden class="max-h-64 rounded-md object-contain">
+            <input id="file" name="image" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+          </label>
+          <button type="button" id="remove-photo" hidden class="self-start font-label text-label-md text-error hover:underline">Hapus foto</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Kategori Barang</span>
+            <select id="category" name="category_id" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+              <option value="">Pilih kategori</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span id="loc-label" class="font-label text-label-md text-on-surface">Lokasi Terakhir Diketahui</span>
+            <input name="location_text" list="locations" type="text" required maxlength="200" placeholder="Contoh: Perpustakaan Pusat Lt. 2" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+            <datalist id="locations"></datalist>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+          <label class="flex flex-col gap-xs">
+            <span id="date-label" class="font-label text-label-md text-on-surface">Tanggal Kehilangan</span>
+            <input id="event-date" name="event_date" type="date" required class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+          </label>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Perkiraan Waktu</span>
+            <input name="event_time" type="time" class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none">
+          </label>
+        </div>
+
+        <label class="flex flex-col gap-xs">
+          <span class="font-label text-label-md text-on-surface">Deskripsi Detail &amp; Ciri Khusus</span>
+          <textarea name="description" rows="4" placeholder="Jelaskan warna, merek, stiker, atau ciri khusus lainnya yang membedakan barang..." class="w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none"></textarea>
+        </label>
+
+        <div class="pt-md border-t border-border flex items-center justify-end gap-md">
+          <a href="/" class="px-xl py-md rounded-md bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-soft-blue transition-colors duration-state-change">Batal</a>
+          <button id="submit-btn" type="submit" class="px-xl py-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary disabled:opacity-60 transition-colors duration-state-change">Kirim Laporan</button>
+        </div>
+      </form>
+    </main>
+    <div id="site-footer"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const { API, esc } = MBG;
+    const $ = (id) => document.getElementById(id);
+    if (MBG.requireLogin()) init();
+
+    function init() {
+      MBG.mount({ active: 'lapor', back: { href: '/', label: 'Kembali' } });
+
+      let type = new URLSearchParams(location.search).get('type') === 'ketemu' ? 'ketemu' : 'hilang';
+      const ACTIVE = 'py-sm rounded-sm bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change';
+      const IDLE = 'py-sm rounded-sm text-muted hover:text-on-surface font-label text-label-lg transition-colors duration-state-change';
+
+      function setType(t) {
+        type = t;
+        const lost = t === 'hilang';
+        $('type-hilang').className = lost ? ACTIVE : IDLE;
+        $('type-ketemu').className = lost ? IDLE : ACTIVE;
+        $('page-title').textContent = lost ? 'Laporkan Barang Hilang' : 'Laporkan Barang Ditemukan';
+        $('page-desc').textContent = lost
+          ? 'Lengkapi informasi berikut agar pengguna lain dapat mengenali dan membantu menemukan barang Anda.'
+          : 'Bantu pemilik menemukan barangnya kembali. Jangan cantumkan ciri yang terlalu spesifik agar pemilik asli bisa diverifikasi.';
+        $('loc-label').textContent = lost ? 'Lokasi Terakhir Diketahui' : 'Lokasi Ditemukan';
+        $('date-label').textContent = lost ? 'Tanggal Kehilangan' : 'Tanggal Ditemukan';
+      }
+      $('type-hilang').onclick = () => setType('hilang');
+      $('type-ketemu').onclick = () => setType('ketemu');
+      setType(type);
+
+      const today = new Date();
+      const iso = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      $('event-date').value = iso;
+      $('event-date').max = iso;
+
+      API.getCategories().then((r) => {
+        $('category').insertAdjacentHTML('beforeend', r.data.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join(''));
+      }).catch(() => {});
+      API.getLocations().then((r) => {
+        $('locations').innerHTML = r.data.map((l) => `<option value="${esc(l.name)}"></option>`).join('');
+      }).catch(() => {});
+
+      // Foto: validasi + pratinjau
+      function clearPhoto() {
+        $('file').value = '';
+        $('preview').hidden = true;
+        $('drop-empty').hidden = false;
+        $('remove-photo').hidden = true;
+      }
+      $('file').onchange = (e) => {
+        const f = e.target.files[0];
+        if (!f) return clearPhoto();
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+          MBG.toast('Format foto harus JPG, PNG, atau WEBP.', 'error');
+          return clearPhoto();
+        }
+        if (f.size > 5 * 1024 * 1024) {
+          MBG.toast('Ukuran foto maksimal 5 MB.', 'error');
+          return clearPhoto();
+        }
+        $('preview').src = URL.createObjectURL(f);
+        $('preview').hidden = false;
+        $('drop-empty').hidden = true;
+        $('remove-photo').hidden = false;
+      };
+      $('remove-photo').onclick = clearPhoto;
+
+      $('report-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        for (const [k, v] of [...fd.entries()]) {
+          if (v === '' || (v instanceof File && v.size === 0)) fd.delete(k);
+        }
+        fd.set('type', type);
+        $('submit-btn').disabled = true;
+        try {
+          const res = await API.createReport(fd);
+          MBG.toast('Laporan berhasil dikirim.', 'success');
+          setTimeout(() => (location.href = `/detail?id=${res.data.id}`), 600);
+        } catch (err) {
+          MBG.handleError(err);
+          $('submit-btn').disabled = false;
+        }
+      };
+    }
+  </script>
+</body>
+</html>

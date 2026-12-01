@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detail Barang — MyBarangGweh</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body class="bg-surface-subtle text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <div id="site-header"></div>
+    <main id="content" class="flex-1 max-w-6xl w-full mx-auto px-lg md:px-xl py-xl md:py-2xl">
+      <p class="text-center font-body text-body-md text-muted py-2xl">Memuat...</p>
+    </main>
+    <div id="site-footer"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const { API, esc, fmtDate, fmtTimeWIB, initials, badge, claimBadge, imgTag } = MBG;
+    const id = Number(new URLSearchParams(location.search).get('id'));
+    const $ = (sel) => document.querySelector(sel);
+
+    MBG.mount({ active: 'beranda', back: { href: '/', label: 'Kembali ke Beranda' } });
+
+    const INPUT = 'w-full px-lg py-md rounded-md bg-surface border border-border text-body-md text-on-surface placeholder:text-muted focus:border-primary focus:ring-2 focus:ring-soft-blue focus:outline-none';
+    const BTN_PRIMARY = 'inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary disabled:opacity-60 transition-colors duration-state-change';
+    const BTN_SECONDARY = 'inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-surface text-on-surface border border-border font-label text-label-lg hover:bg-surface-subtle disabled:opacity-60 transition-colors duration-state-change';
+
+    async function load() {
+      if (!id) { $('#content').innerHTML = notFound('ID laporan tidak valid.'); return; }
+      try {
+        const { data } = await API.getReportDetail(id);
+        render(data);
+      } catch (err) {
+        $('#content').innerHTML = notFound(err.message);
+      }
+    }
+
+    const notFound = (msg) => `<div class="text-center py-2xl flex flex-col items-center gap-md">
+      <span class="material-symbols-outlined text-primary" style="font-size:48px">search_off</span>
+      <p class="font-body text-body-md text-muted">${esc(msg)}</p>
+      <a href="/" class="${BTN_PRIMARY}">Kembali ke Beranda</a></div>`;
+
+    function render(d) {
+      const me = MBG.user();
+      const isOwner = !!me && me.id === d.user_id;
+      const found = d.type === 'ketemu';
+
+      // Waktu kejadian disimpan di akhir deskripsi: "[Perkiraan waktu: 14:20 WIB]"
+      const timeRe = /\n?\[Perkiraan waktu: ([^\]]+?) WIB\]/;
+      const tm = (d.description || '').match(timeRe);
+      const desc = (d.description || '').replace(timeRe, '').trim();
+      const dateText = fmtDate(d.event_date) + (tm ? `, ${tm[1]} WIB` : '');
+      document.title = `${d.title} — MyBarangGweh`;
+
+      const primary = d.images && d.images[0] ? d.images[0].path : null;
+
+      $('#content').innerHTML = `
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-2xl items-start">
+        <section class="lg:col-span-6 bg-surface border border-border rounded-lg p-lg shadow-sm flex flex-col gap-md">
+          <div class="w-full aspect-[4/3] rounded-md overflow-hidden bg-surface-subtle">${imgTag(primary, d.title)}</div>
+          <div class="flex flex-wrap items-center justify-between gap-sm text-muted">
+            <span class="font-body text-body-sm">ID Laporan: ${esc(d.report_code)}</span>
+            <span class="font-body text-body-sm">Diunggah ${fmtDate(d.created_at)}</span>
+          </div>
+        </section>
+
+        <section class="lg:col-span-6 flex flex-col gap-xl">
+          <div class="bg-surface border border-border rounded-lg p-xl shadow-sm flex flex-col gap-lg">
+            <div class="flex flex-wrap items-center justify-between gap-sm">
+              <div class="flex flex-wrap items-center gap-sm">
+                ${badge(found ? 'success' : 'error', found ? 'Barang Ditemukan' : 'Barang Hilang', { size: 'label-md' })}
+                ${d.badge ? badge(d.badge.variant, d.badge.label, { dot: false, size: 'label-md' }) : ''}
+              </div>
+              <span class="font-label text-label-md text-muted">Kategori: ${esc(d.category_name)}</span>
+            </div>
+            <h1 class="font-headline text-headline-lg text-on-surface break-words">${esc(d.title)}</h1>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-md p-lg rounded-md bg-surface-subtle border border-border">
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-sm text-muted">${found ? 'Lokasi Ditemukan' : 'Lokasi Terakhir Diketahui'}</span>
+                <span class="font-label text-label-lg text-on-surface">${esc(d.location_detail || d.location_name)}</span>
+              </div>
+              <div class="flex flex-col gap-xs">
+                <span class="font-label text-label-sm text-muted">Tanggal &amp; Waktu</span>
+                <span class="font-label text-label-lg text-on-surface tabular-nums">${esc(dateText)}</span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <h2 class="font-headline text-title-md text-on-surface">Deskripsi &amp; Ciri-Ciri Barang</h2>
+              <p class="font-body text-body-md text-on-surface text-pretty whitespace-pre-line">${desc ? esc(desc) : '<span class="text-muted">Tidak ada deskripsi.</span>'}</p>
+            </div>
+            <div class="pt-md border-t border-border flex items-center gap-sm">
+              <span class="w-9 h-9 rounded-full bg-soft-blue text-on-soft-blue flex items-center justify-center font-label text-label-md">${esc(initials(d.reporter_name))}</span>
+              <div class="flex flex-col">
+                <span class="font-label text-label-md text-on-surface">${esc(d.reporter_name)} (${found ? 'Penemu' : 'Pelapor'})</span>
+                ${d.reporter_study_program ? `<span class="font-body text-label-sm text-muted">${esc(d.reporter_study_program)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+
+          ${claimBoxHtml(d, isOwner)}
+          ${userClaimHtml(d)}
+          ${lostCtaHtml(d, isOwner)}
+          ${isOwner ? ownerHtml(d) : ''}
+          ${logsHtml(d)}
+        </section>
+      </div>`;
+
+      bind(d);
+    }
+
+    // ----- "Barang Cocok?" + form klaim -----
+    function claimBoxHtml(d, isOwner) {
+      if (!d.can_claim || isOwner) return '';
+      const lost = d.matching_lost_reports || [];
+      return `<div class="bg-soft-blue border border-secondary rounded-lg p-xl flex flex-col gap-lg">
+        <div class="flex flex-col gap-xs">
+          <h2 class="font-headline text-headline-sm text-on-soft-blue">Apakah ini barang milik Anda?</h2>
+          <p class="font-body text-body-sm text-on-soft-blue">Periksa foto dan ciri-ciri di atas sebelum melanjutkan ke proses verifikasi klaim.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-md">
+          <button id="btn-match-yes" type="button" class="${BTN_PRIMARY}">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span><span>Ya, Ini Barang Saya</span></button>
+          <button id="btn-match-no" type="button" class="${BTN_SECONDARY}">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">cancel</span><span>Tidak Cocok</span></button>
+        </div>
+
+        <form id="claim-form" hidden class="p-lg rounded-md bg-surface border border-border flex flex-col gap-md">
+          <h3 class="font-headline text-title-md text-on-surface">Klaim Barang</h3>
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Bukti &amp; ciri kepemilikan</span>
+            <textarea name="proof_description" rows="4" required placeholder="Sebutkan ciri yang hanya diketahui pemilik: isi tas, stiker, goresan, nomor seri, dll." class="${INPUT}"></textarea>
+          </label>
+          ${lost.length ? `<label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Hubungkan dengan laporan kehilangan Anda (opsional)</span>
+            <select name="lost_report_id" class="${INPUT}"><option value="">— Tidak dihubungkan —</option>
+              ${lost.map((l) => `<option value="${l.id}">${esc(l.title)} (${fmtDate(l.event_date)})</option>`).join('')}
+            </select></label>` : ''}
+          <label class="flex flex-col gap-xs">
+            <span class="font-label text-label-md text-on-surface">Foto bukti (opsional, maks 5 MB)</span>
+            <input name="proof_image" type="file" accept="image/jpeg,image/png,image/webp" class="text-body-sm">
+          </label>
+          <button type="submit" class="${BTN_PRIMARY}">Kirim Klaim</button>
+        </form>
+
+        <div id="match-no-fb" hidden class="p-md rounded-md bg-surface border border-border flex flex-wrap items-center justify-between gap-md">
+          <p class="font-body text-body-sm text-on-surface">Belum menemukan barang Anda? Buat laporan barang hilang agar komunitas membantu mencari.</p>
+          <a href="/lapor?type=hilang" class="px-md py-sm rounded-md bg-soft-blue text-on-soft-blue font-label text-label-md">Laporkan Hilang</a>
+        </div>
+      </div>`;
+    }
+
+    function userClaimHtml(d) {
+      const c = d.user_claim;
+      if (!c) return '';
+      return `<div class="bg-surface border border-border rounded-lg p-xl shadow-sm flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 class="font-headline text-headline-sm text-on-surface">Klaim Anda</h2>${claimBadge(c.status, { size: 'label-md' })}
+        </div>
+        <p class="font-body text-body-sm text-muted">Diajukan ${fmtDate(c.created_at)}</p>
+        <p class="font-body text-body-md text-on-surface whitespace-pre-line">${esc(c.proof_description)}</p>
+        ${c.review_note ? `<p class="p-md rounded-md bg-surface-subtle border border-border font-body text-body-sm text-on-surface"><b>Catatan penemu:</b> ${esc(c.review_note)}</p>` : ''}
+      </div>`;
+    }
+
+    function lostCtaHtml(d, isOwner) {
+      if (d.type !== 'hilang' || isOwner || d.status !== 'aktif') return '';
+      return `<div class="bg-soft-blue border border-secondary rounded-lg p-xl flex flex-wrap items-center justify-between gap-md">
+        <div class="flex flex-col gap-xs">
+          <h2 class="font-headline text-headline-sm text-on-soft-blue">Menemukan barang ini?</h2>
+          <p class="font-body text-body-sm text-on-soft-blue">Laporkan barang temuan agar pemiliknya bisa menghubungi dan mengklaim.</p>
+        </div>
+        <a href="/lapor?type=ketemu" class="${BTN_PRIMARY}">Laporkan Barang Ditemukan</a></div>`;
+    }
+
+    // ----- Panel pemilik laporan: klaim masuk + ubah status -----
+    function ownerHtml(d) {
+      const canChange = ['aktif', 'dalam_klaim'].includes(d.status);
+      const claims = d.incoming_claims || [];
+      return `<div class="bg-surface border border-border rounded-lg p-xl shadow-sm flex flex-col gap-lg">
+        <h2 class="font-headline text-headline-sm text-on-surface">Kelola Laporan Anda</h2>
+        ${canChange ? `<div class="flex flex-wrap gap-md">
+          <button data-status="selesai" class="${BTN_PRIMARY}">Tandai Selesai</button>
+          <button data-status="dibatalkan" class="${BTN_SECONDARY}">Batalkan Laporan</button></div>` : `<p class="font-body text-body-sm text-muted">Laporan ini sudah ${esc(d.status)}.</p>`}
+        ${d.type === 'ketemu' ? `<div class="flex flex-col gap-md pt-md border-t border-border">
+          <h3 class="font-headline text-title-md text-on-surface">Klaim Masuk (${claims.length})</h3>
+          ${claims.length ? claims.map(claimRow).join('') : '<p class="font-body text-body-sm text-muted">Belum ada yang mengajukan klaim.</p>'}
+        </div>` : ''}
+      </div>`;
+    }
+
+    function claimRow(c) {
+      const pending = c.status === 'menunggu';
+      return `<div class="p-lg rounded-md bg-surface-subtle border border-border flex flex-col gap-sm" data-claim="${c.id}">
+        <div class="flex flex-wrap items-center justify-between gap-sm">
+          <span class="font-label text-label-lg text-on-surface">${esc(c.claimant_name)} <span class="text-muted font-body text-body-sm">• ${esc(c.claimant_nim || '')}</span></span>
+          ${claimBadge(c.status)}
+        </div>
+        ${c.claimant_phone ? `<p class="font-body text-body-sm text-muted">Kontak: ${esc(c.claimant_phone)}</p>` : ''}
+        <p class="font-body text-body-md text-on-surface whitespace-pre-line">${esc(c.proof_description)}</p>
+        ${c.proof_image ? `<a href="${esc(c.proof_image)}" target="_blank" rel="noopener"><img src="${esc(c.proof_image)}" alt="Foto bukti" class="max-h-40 rounded-md border border-border"></a>` : ''}
+        ${c.review_note && !pending ? `<p class="font-body text-body-sm text-muted">Catatan: ${esc(c.review_note)}</p>` : ''}
+        ${pending ? `<div class="flex flex-col gap-sm pt-sm">
+          <input data-note placeholder="Catatan untuk pengklaim (opsional)" class="${INPUT}">
+          <div class="flex flex-wrap gap-md">
+            <button data-decision="disetujui" class="${BTN_PRIMARY}">Setujui</button>
+            <button data-decision="ditolak" class="${BTN_SECONDARY}">Tolak</button></div></div>` : ''}
+      </div>`;
+    }
+
+    function logsHtml(d) {
+      const logs = d.status_logs || [];
+      if (!logs.length) return '';
+      return `<div class="bg-surface border border-border rounded-lg p-xl shadow-sm flex flex-col gap-md">
+        <h2 class="font-headline text-headline-sm text-on-surface">Riwayat Status</h2>
+        <ol class="flex flex-col gap-md border-l-2 border-border pl-lg ml-xs">
+          ${logs.map((l) => `<li class="relative">
+            <span class="absolute -left-[25px] top-1.5 w-2.5 h-2.5 rounded-full bg-primary"></span>
+            <p class="font-label text-label-md text-on-surface">${esc(l.note || l.new_status)}</p>
+            <p class="font-body text-label-sm text-muted">${fmtDate(l.created_at)}, ${fmtTimeWIB(l.created_at)} WIB • ${esc(l.changed_by_name)}</p></li>`).join('')}
+        </ol></div>`;
+    }
+
+    // ----- Event handler -----
+    function bind(d) {
+      const yes = $('#btn-match-yes');
+      if (yes) {
+        yes.onclick = () => {
+          if (!MBG.user()) return MBG.goLogin();
+          $('#claim-form').hidden = false;
+          $('#match-no-fb').hidden = true;
+          $('#claim-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+        $('#btn-match-no').onclick = () => {
+          $('#match-no-fb').hidden = false;
+          $('#claim-form').hidden = true;
+        };
+        $('#claim-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          for (const [k, v] of [...fd.entries()]) {
+            if (v === '' || (v instanceof File && v.size === 0)) fd.delete(k);
+          }
+          const btn = e.target.querySelector('button[type=submit]');
+          btn.disabled = true;
+          try {
+            await API.submitClaim(d.id, fd);
+            MBG.toast('Klaim terkirim, menunggu verifikasi penemu.', 'success');
+            load();
+          } catch (err) {
+            MBG.handleError(err);
+            btn.disabled = false;
+          }
+        };
+      }
+
+      document.querySelectorAll('[data-status]').forEach((b) => {
+        b.onclick = async () => {
+          const status = b.dataset.status;
+          const label = status === 'selesai' ? 'menandai laporan ini selesai' : 'membatalkan laporan ini';
+          if (!confirm(`Yakin ingin ${label}?`)) return;
+          b.disabled = true;
+          try {
+            await API.updateReportStatus(d.id, status);
+            MBG.toast('Status laporan diperbarui.', 'success');
+            load();
+          } catch (err) { MBG.handleError(err); b.disabled = false; }
+        };
+      });
+
+      document.querySelectorAll('[data-decision]').forEach((b) => {
+        b.onclick = async () => {
+          const wrap = b.closest('[data-claim]');
+          const decision = b.dataset.decision;
+          if (!confirm(decision === 'disetujui' ? 'Setujui klaim ini? Laporan akan ditandai selesai.' : 'Tolak klaim ini?')) return;
+          b.disabled = true;
+          try {
+            await API.reviewClaim(wrap.dataset.claim, decision, wrap.querySelector('[data-note]').value.trim() || null);
+            MBG.toast(`Klaim ${decision}.`, 'success');
+            load();
+          } catch (err) { MBG.handleError(err); b.disabled = false; }
+        };
+      });
+    }
+
+    load();
+  </script>
+</body>
+</html>

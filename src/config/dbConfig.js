@@ -8,7 +8,7 @@ function buildDbConfig() {
   let port = Number(process.env.DB_PORT || 3306);
   let user = process.env.DB_USER || 'root';
   let password = process.env.DB_PASSWORD || '';
-  let database = process.env.DB_NAME || 'lost_and_found';
+  let database = process.env.DB_NAME || 'mybaranggweh';
 
   const rawUrl = process.env.DATABASE_URL;
   if (rawUrl) {

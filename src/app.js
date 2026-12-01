@@ -16,7 +16,8 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Static assets (di Vercel, folder public/ juga otomatis dilayani oleh CDN)
-app.use(express.static(path.join(__dirname, '../public')));
+// extensions: '/masuk' -> masuk.html (di Vercel ditangani oleh cleanUrls)
+app.use(express.static(path.join(__dirname, '../public'), { extensions: ['html'] }));
 
 // API Routes
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', app: 'MyBarangGweh API' }));

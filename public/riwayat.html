@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Riwayat Laporan — MyBarangGweh</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="/js/tailwind-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+</head>
+<body class="bg-surface-subtle text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+    <div id="site-header"></div>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-lg md:px-xl py-xl md:py-2xl flex flex-col gap-xl">
+      <div class="flex flex-wrap items-center justify-between gap-lg">
+        <div class="flex flex-col gap-xs">
+          <h1 class="font-headline text-headline-lg text-on-surface">Riwayat Laporan Saya</h1>
+          <p class="font-body text-body-md text-muted">Pantau status laporan barang hilang, barang temuan, dan pengajuan klaim Anda.</p>
+        </div>
+        <a href="/lapor" class="inline-flex items-center justify-center gap-sm px-lg py-md rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">add_circle</span>
+          <span>Buat Laporan Baru</span>
+        </a>
+      </div>
+
+      <section id="list" class="flex flex-col gap-md"></section>
+      <p id="state" class="text-center font-body text-body-md text-muted py-2xl"></p>
+    </main>
+    <div id="site-footer"></div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    const { API, esc, fmtDate, badge, imgTag } = MBG;
+    if (MBG.requireLogin()) init();
+
+    function init() {
+      MBG.mount({
+        active: 'riwayat',
+        search: true,
+        searchPlaceholder: 'Cari judul laporan Anda...',
+        onSearch: (q) => load(q),
+      });
+
+      function row(it) {
+        const href = `/detail?id=${it.report_id}`;
+        return `<article class="bg-surface border border-border rounded-lg p-lg shadow-sm flex flex-wrap items-center justify-between gap-lg">
+          <div class="flex items-center gap-lg min-w-0">
+            <div class="w-20 h-20 rounded-md overflow-hidden border border-border shrink-0">${imgTag(it.image, it.title)}</div>
+            <div class="flex flex-col gap-xs min-w-0">
+              <div class="flex flex-wrap items-center gap-sm">
+                ${badge(it.badge.variant, it.badge.label, { dot: false })}
+                <span class="font-body text-body-sm text-muted">${esc(it.category_label)} • ${fmtDate(it.created_at)}</span>
+              </div>
+              <h2 class="font-headline text-title-md text-on-surface truncate">${esc(it.title)}</h2>
+              <p class="font-body text-body-sm text-muted">${esc(it.subtitle)}</p>
+            </div>
+          </div>
+          <a href="${href}" class="px-lg py-sm rounded-md bg-soft-blue text-on-soft-blue font-label text-label-md hover:bg-primary hover:text-on-primary transition-colors duration-state-change">Lihat Detail</a>
+        </article>`;
+      }
+
+      async function load(q = '') {
+        const list = document.getElementById('list');
+        const state = document.getElementById('state');
+        state.textContent = 'Memuat...';
+        list.innerHTML = '';
+        try {
+          const { data } = await API.getHistory(q);
+          list.innerHTML = data.map(row).join('');
+          state.innerHTML = data.length
+            ? ''
+            : q
+            ? `Tidak ada riwayat untuk "${esc(q)}".`
+            : 'Belum ada laporan atau klaim. <a href="/lapor" class="text-primary-text font-label hover:underline">Buat laporan pertama</a>.';
+        } catch (err) {
+          state.textContent = '';
+          MBG.handleError(err);
+        }
+      }
+      load();
+    }
+  </script>
+</body>
+</html>

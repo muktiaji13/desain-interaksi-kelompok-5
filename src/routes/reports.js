@@ -60,7 +60,7 @@ router.get('/', async (req, res, next) => {
     const sql = `
       SELECT
         r.id,
-        CONCAT('#TM-', r.id) AS report_code,
+        CONCAT('#MBG-', r.id) AS report_code,
         r.type,
         r.title,
         r.description,
@@ -108,7 +108,7 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
     const [rows] = await pool.query(
       `SELECT
         r.*,
-        CONCAT('#TM-', r.id) AS report_code,
+        CONCAT('#MBG-', r.id) AS report_code,
         c.name AS category_name,
         l.name AS location_name,
         u.name AS reporter_name,
@@ -191,7 +191,7 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
         incoming_claims: incomingClaims,
         can_claim:
           report.type === 'ketemu' &&
-          report.status === 'aktif' &&
+          ['aktif', 'dalam_klaim'].includes(report.status) &&
           (!req.user || (req.user.id !== report.user_id && !userClaim)),
       },
     });
@@ -305,7 +305,7 @@ router.post('/', requireAuth, upload.single('image'), async (req, res, next) => 
       message: 'Laporan berhasil dikirim.',
       data: {
         id: reportId,
-        report_code: `#TM-${reportId}`,
+        report_code: `#MBG-${reportId}`,
         type,
         title: title.trim(),
         status: 'aktif',
