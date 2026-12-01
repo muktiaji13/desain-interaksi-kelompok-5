@@ -1,7 +1,7 @@
 const multer = require('multer');
 
 // Filesystem Vercel bersifat read-only, jadi file TIDAK ditulis ke disk.
-// File ditahan di memori lalu disimpan ke database lewat utils/fileStore.js.
+// File ditahan di memori, diverifikasi magic bytes-nya, lalu disimpan lewat utils/fileStore.js.
 const storage = multer.memoryStorage();
 
 const fileFilter = (_req, file, cb) => {
@@ -18,7 +18,12 @@ const fileFilter = (_req, file, cb) => {
 const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 1,
+    fields: 20,
+    fieldSize: 32 * 1024,
+  },
 });
 
 module.exports = upload;

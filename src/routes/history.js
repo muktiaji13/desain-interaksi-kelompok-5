@@ -2,14 +2,15 @@ const express = require('express');
 const pool = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 const { mapReportBadge, mapClaimBadge } = require('../utils/statusMapper');
+const { optionalString, escapeLike } = require('../utils/security');
 
 const router = express.Router();
 
 // GET /api/history?q=dompet
 router.get('/', requireAuth, async (req, res, next) => {
   try {
-    const q = (req.query.q || '').trim();
-    const keyword = `%${q}%`;
+    const q = optionalString(req.query.q, 'Kata kunci pencarian', { max: 120 }) || '';
+    const keyword = `%${escapeLike(q)}%`;
 
     // 1. User's own reports (hilang & ketemu)
     const [myReports] = await pool.query(
@@ -31,7 +32,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       FROM reports r
       JOIN locations l ON l.id = r.location_id
       WHERE r.user_id = ? AND r.deleted_at IS NULL
-        ${q ? 'AND (r.title LIKE ? OR r.location_detail LIKE ? OR l.name LIKE ?)' : ''}
+        ${q ? "AND (r.title LIKE ? ESCAPE '\\\\' OR r.location_detail LIKE ? ESCAPE '\\\\' OR l.name LIKE ? ESCAPE '\\\\')" : ''}
       ORDER BY r.created_at DESC`,
       q ? [req.user.id, keyword, keyword, keyword] : [req.user.id]
     );
@@ -58,7 +59,7 @@ router.get('/', requireAuth, async (req, res, next) => {
       JOIN reports r ON r.id = cl.found_report_id
       JOIN locations l ON l.id = r.location_id
       WHERE cl.claimant_id = ? AND r.deleted_at IS NULL
-        ${q ? 'AND (r.title LIKE ? OR r.location_detail LIKE ? OR l.name LIKE ?)' : ''}
+        ${q ? "AND (r.title LIKE ? ESCAPE '\\\\' OR r.location_detail LIKE ? ESCAPE '\\\\' OR l.name LIKE ? ESCAPE '\\\\')" : ''}
       ORDER BY cl.created_at DESC`,
       q ? [req.user.id, keyword, keyword, keyword] : [req.user.id]
     );

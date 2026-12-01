@@ -5,3 +5,7 @@ node_modules/
 uploads/
 scripts/
 package-lock.json
+skills-lock.json
+.agents/
+data/skills/
+data/
