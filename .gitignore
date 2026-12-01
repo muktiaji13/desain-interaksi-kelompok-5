@@ -3,3 +3,5 @@
 .git/
 node_modules/
 uploads/
+scripts/
+package-lock.json
